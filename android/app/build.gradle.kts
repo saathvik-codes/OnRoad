@@ -121,6 +121,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore)
     implementation(libs.coil.compose)
+    implementation(libs.lottie.compose)
     implementation(libs.coil.okhttp)
     implementation(libs.coil.svg)
     implementation(libs.androidx.work)

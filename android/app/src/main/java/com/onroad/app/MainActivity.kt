@@ -151,15 +151,25 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     intent?.getStringExtra("open_model")?.let { if (prefs.onboarded) nav.navigate("model/${enc(it)}") }
                 }
+                var notifyAsk by remember { androidx.compose.runtime.mutableStateOf(false) }
                 val route = nav.currentBackStackEntryAsState().value?.destination?.route
                 androidx.compose.runtime.LaunchedEffect(route) { route?.let { com.onroad.app.data.Track.screen(it) } }
                 androidx.compose.runtime.LaunchedEffect(route) {
                     if (route == "home" && android.os.Build.VERSION.SDK_INT >= 33 && !prefs.askedNotify) {
                         prefs.askedNotify = true
                         kotlinx.coroutines.delay(1500)            // let Home render first
-                        askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        notifyAsk = true                          // explain why first; the system prompt follows on "Turn on"
                     }
                 }
+                if (notifyAsk) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { notifyAsk = false }, containerColor = Panel,
+                    title = { androidx.compose.material3.Text("Know when prices drop") },
+                    text = { androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        com.onroad.app.ui.Art("notifications-permission", androidx.compose.ui.Modifier.size(150.dp))
+                        androidx.compose.material3.Text("We only send price drops on cars you save and new offers in your city. No spam.", color = Mute) } },
+                    confirmButton = { androidx.compose.material3.TextButton({ notifyAsk = false
+                        askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }) { androidx.compose.material3.Text("Turn on", color = Ignition) } },
+                    dismissButton = { androidx.compose.material3.TextButton({ notifyAsk = false }) { androidx.compose.material3.Text("Not now", color = Mute) } })
                 // opened from an alert: jump to that screen once the app is past onboarding
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     intent?.getStringExtra("route")?.let { r -> if (prefs.onboarded) nav.navigate(if (r.startsWith("model/")) "model/${enc(r.removePrefix("model/"))}" else r) }
@@ -216,7 +226,8 @@ class MainActivity : ComponentActivity() {
                     composable("account") { ProfileScreen(onSignIn = { nav.navigate("auth") }, onModel = { nav.navigate("model/${enc(it)}") },
                         onCity = { nav.navigate("city") }, onGuide = { nav.navigate("guide") }, onShowrooms = { nav.navigate("showrooms") },
                         onOffers = { nav.navigate("offers") }, onFinder = { nav.navigate("finder") }, onCalc = { nav.navigate("calc") }) }
-                    composable("explore") { ExploreScreen(onModel = { nav.navigate("model/${enc(it)}") }, onSearch = { nav.navigate("search") }) }
+                    composable("explore") { ExploreScreen(onModel = { nav.navigate("model/${enc(it)}") }, onSearch = { nav.navigate("search") },
+                        onCompareThese = { a, b -> nav.navigate("compare/${enc(a)}/${enc(b)}") }) }
                     composable("explore-budget/{type}/{budget}") { e ->
                         ExploreScreen(onModel = { nav.navigate("model/${enc(it)}") }, onSearch = { nav.navigate("search") },
                             initType = e.arguments?.getString("type") ?: "car", initBudget = e.arguments?.getString("budget"))
@@ -233,13 +244,14 @@ class MainActivity : ComponentActivity() {
                             onSearch = { nav.navigate("search") }, onCity = { nav.navigate("city") }, onCalc = { nav.navigate("calc") }, onAccount = { nav.navigate("account") },
                             onOffers = { nav.navigate("offers") }, onFinder = { nav.navigate("finder") }, onShowrooms = { nav.navigate("showrooms") },
                             onCompare = { nav.navigate("compare") }, onCompareThese = { a, b -> nav.navigate("compare/${enc(a)}/${enc(b)}") }, onGuide = { nav.navigate("guide") },
-                            onBudget = { t, b -> nav.navigate("explore-budget/$t/$b") }, onUpdates = { nav.navigate("updates") })
+                            onBudget = { t, b -> nav.navigate("explore-budget/$t/$b") }, onUpdates = { nav.navigate("updates") }, onSaved = { nav.navigate("saved") })
                     }
                     composable("brand/{slug}/{name}") { e ->
                         BrandScreen(e.arguments!!.getString("slug")!!, URLDecoder.decode(e.arguments!!.getString("name")!!, "UTF-8"),
                             onModel = { nav.navigate("model/${enc(it)}") }, onBack = { nav.popBackStack() })
                     }
                     composable("model/{id}") { e -> ModelScreen(URLDecoder.decode(e.arguments!!.getString("id")!!, "UTF-8"), onBack = { nav.popBackStack() }, onSignIn = { nav.navigate("auth") }, onModel = { nav.navigate("model/${enc(it)}") }) }
+                    composable("saved") { com.onroad.app.ui.SavedScreen(onBack = { nav.popBackStack() }, onModel = { nav.navigate("model/${enc(it)}") }) }
                     composable("offers") { OffersScreen(onBack = { nav.popBackStack() }) }
                     composable("finder") { FinderScreen(onBack = { nav.popBackStack() }, onModel = { nav.navigate("model/${enc(it)}") }) }
                     composable("search") { SearchScreen(onModel = { nav.navigate("model/${enc(it)}") }, onBack = { nav.popBackStack() }) }

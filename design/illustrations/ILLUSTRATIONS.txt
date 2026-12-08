@@ -154,3 +154,39 @@ NEW FEATURES (Nov 2026) - landscape 1536x1024 unless marked
 
 32. empty-recent-search.png  (square 1024x1024)
    A magnifying glass resting on a small stack of tiny toy cars, a soft clock shape behind it.
+
+
+UI REFRESH ADDITIONS (Myntra-style home, wishlist, banners) - add the SHARED STYLE line to each
+------------------------------------------------------------------------------------------------
+Same folder, same PNG/transparent rules. Not drawn yet; the app uses plain placeholders until these arrive.
+
+HOME BANNERS (landscape 1536x1024; the app overlays the text, so leave the left third empty)
+1. banner-festive.png
+   An orange compact SUV with a ribbon bow on the bonnet and a few blank gift boxes beside it, soft festive lights.
+
+2. banner-emi.png
+   A young Indian man handing over a small key to a smiling young woman beside a hatchback, a blank calendar floats above.
+
+3. banner-ev.png
+   A modern electric SUV plugged into a wall charger, a green leaf shape and a lightning bolt floating nearby.
+
+4. banner-bikes.png
+   A young Indian rider in a helmet next to a sporty orange motorcycle and a scooter, side by side.
+
+EMPTY STATES (landscape 1536x1024)
+5. empty-wishlist.png   A woman holding a large empty heart-shaped frame, a car silhouette sketched inside it.
+6. empty-recently-viewed.png   A man looking back at a row of faded car cards sliding off a shelf, clock icon above.
+7. empty-filter-results.png   A magnifying glass over an empty parking lot with a single orange cone.
+8. empty-pros-cons.png   A balance scale with a blank thumbs-up on one side and a blank thumbs-down on the other.
+
+MODEL PAGE (landscape 1536x1024)
+9. verdict-buy.png   A young woman with a green checkmark badge standing proudly next to a car.
+10. verdict-wait.png   A young man looking at a wristwatch beside a car with a small pause symbol.
+11. price-drop.png   A price tag with a downward orange arrow attached to a car key, small confetti.
+
+NOTIFICATIONS / WIDGET (square 1024x1024)
+12. widget-price-alert.png   A bell with a small orange car icon inside, soft glow.
+13. app-update.png   A phone with a car on the screen and an upward arrow.
+
+COLOUR SWATCH PHOTOS: not illustrations. The model page colour dots need one real manufacturer photo per colour
+(the backend gallery already has them for most models), so nothing to draw.

@@ -34,10 +34,13 @@ import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,7 +124,7 @@ class HomeVM @Inject constructor(private val api: Api, val prefs: Prefs) : ViewM
 
 @Composable
 fun HomeScreen(onBrand: (Brand) -> Unit, onModel: (String) -> Unit, onSearch: () -> Unit, onCity: () -> Unit, onCalc: () -> Unit, onAccount: () -> Unit, onOffers: () -> Unit, onFinder: () -> Unit, onShowrooms: () -> Unit,
-               onCompare: () -> Unit, onCompareThese: (String, String) -> Unit = { _, _ -> }, onGuide: () -> Unit, onBudget: (type: String, budget: String) -> Unit, onUpdates: () -> Unit = {}, vm: HomeVM = hiltViewModel()) {
+               onCompare: () -> Unit, onCompareThese: (String, String) -> Unit = { _, _ -> }, onGuide: () -> Unit, onBudget: (type: String, budget: String) -> Unit, onUpdates: () -> Unit = {}, onSaved: () -> Unit = {}, vm: HomeVM = hiltViewModel()) {
     val newsState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<com.onroad.app.data.NewsItem>>(emptyList()) }
     val news = newsState.value
     androidx.compose.runtime.LaunchedEffect(Unit) { newsState.value = vm.news() }
@@ -132,6 +135,8 @@ fun HomeScreen(onBrand: (Brand) -> Unit, onModel: (String) -> Unit, onSearch: ()
     }
     val s by vm.s.collectAsStateWithLifecycle()
     val city by vm.prefs.city.collectAsStateWithLifecycle()
+    val wish by vm.prefs.wishlist.collectAsStateWithLifecycle()
+    val viewed by vm.prefs.recentlyViewed.collectAsStateWithLifecycle()
     LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(span = { GridItemSpan(3) }) {
@@ -142,8 +147,13 @@ fun HomeScreen(onBrand: (Brand) -> Unit, onModel: (String) -> Unit, onSearch: ()
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.clip(Corner).background(Panel2).clickable(onClick = onCity).padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.LocationOn, null, tint = Ignition, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.LocationOn, "Change city", tint = Ignition, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp)); Text(city, style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(36.dp).clip(Corner).background(Panel2).clickable(onClick = onSaved), contentAlignment = Alignment.Center) {
+                        Icon(if (wish.isEmpty()) androidx.compose.material.icons.Icons.Outlined.FavoriteBorder else androidx.compose.material.icons.Icons.Filled.Favorite,
+                            "Saved", tint = if (wish.isEmpty()) Ink else Ignition, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.size(36.dp).clip(Corner).background(Panel2).clickable(onClick = onAccount), contentAlignment = Alignment.Center) {
@@ -153,8 +163,11 @@ fun HomeScreen(onBrand: (Brand) -> Unit, onModel: (String) -> Unit, onSearch: ()
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel2).clickable(onClick = onSearch).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Search, null, tint = Mute); Spacer(Modifier.width(10.dp))
-                    Text(if (s.type == "bike") "Search Splendor, Activa, Classic 350…" else "Search Creta, Nexon, Thar…", color = Mute)
+                    Icon(Icons.Outlined.Search, "Search", tint = Mute); Spacer(Modifier.width(10.dp))
+                    val hints = if (s.type == "bike") listOf("Splendor", "Activa", "Classic 350", "Ather 450X") else listOf("Creta", "Nexon", "Thar", "Swift")
+                    var hi by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    androidx.compose.runtime.LaunchedEffect(hints) { while (true) { kotlinx.coroutines.delay(2600); hi = (hi + 1) % hints.size } }
+                    androidx.compose.animation.AnimatedContent(hints[hi % hints.size], label = "hint") { h -> Text("Search $h…", color = Mute) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,8 +188,40 @@ fun HomeScreen(onBrand: (Brand) -> Unit, onModel: (String) -> Unit, onSearch: ()
                     HorizontalDivider(color = Line)
                     QuickAction(Icons.AutoMirrored.Outlined.MenuBook, "Buying guide", "Taxes, loans and delivery in plain words", onGuide)
                 }
+                Spacer(Modifier.height(16.dp))
+                HeroBanners(city, listOf(
+                    Banner("banner-festive", "Live offers in $city", "Manufacturer discounts, checked daily", "See offers", onOffers),
+                    Banner("banner-emi", "Know your EMI first", "Work out the monthly payment before you visit", "Open calculator", onCalc),
+                    Banner("banner-ev", "Thinking electric?", "Answer four questions, get your shortlist", "Find my car", onFinder),
+                    Banner("banner-bikes", "Bikes and scooters", "Official on-road prices, too", "Show bikes") { vm.setType("bike") },
+                ))
+                val shownBrands = s.brands.filter { it.models > 0 }
+                if (shownBrands.isNotEmpty()) {
+                    Spacer(Modifier.height(18.dp))
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(shownBrands.size) { i -> val b = shownBrands[i]
+                            BrandDot(b, vm.prefs.img(b.logo, 160)) { onBrand(b) } }
+                    }
+                }
                 s.error?.let { ErrorState(it) { vm.retry() } }
                 Spacer(Modifier.height(22.dp))
+                if (viewed.isNotEmpty()) {
+                    Text("Recently viewed", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(viewed.size) { i -> val v = viewed[i]
+                            Column(Modifier.width(132.dp).clip(RoundedCornerShape(14.dp)).background(Panel).border(1.dp, Line, RoundedCornerShape(14.dp))
+                                .pressable { onModel(v[0]) }) {
+                                VehicleImage(vm.prefs.img(v[3].ifBlank { null }, 320), v[1], Modifier.fillMaxWidth().aspectRatio(16 / 11f).background(Panel2).padding(6.dp))
+                                Column(Modifier.padding(10.dp)) {
+                                    Text(v[2], style = MaterialTheme.typography.labelSmall, color = Mute, maxLines = 1)
+                                    Text(v[1], style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                }
                 if (s.type != "bike") ForYouRow(onModel, hiltViewModel<BrowseVM>())
                 if (news.isNotEmpty()) { NewsCarousel(news, onModel, onUpdates); Spacer(Modifier.height(22.dp)) }
                 if (s.offers.isNotEmpty()) {
@@ -232,7 +277,12 @@ fun HomeScreen(onBrand: (Brand) -> Unit, onModel: (String) -> Unit, onSearch: ()
                 SkeletonPopularRow()
             }
         } else {
-            items(s.popular.take(6), span = { GridItemSpan(3) }) { m -> PopularRow(m, vm.prefs.img(m.imageUrl, 480)) { onModel(m.id) } }
+            items(s.popular.take(6).chunked(2), span = { GridItemSpan(3) }) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { m -> PopularCard(m, vm.prefs.img(m.imageUrl, 480), m.id in wish, { vm.prefs.toggleWish(m.id) }, Modifier.weight(1f)) { onModel(m.id) } }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
         item(span = { GridItemSpan(3) }) { Text("Browse by brand", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 14.dp)) }
         if (s.loading && s.brands.isEmpty()) {
@@ -310,7 +360,7 @@ private fun QuickAction(icon: ImageVector, label: String, hint: String, onClick:
 }
 
 @Composable
-private fun SkeletonPopularRow() = Tile(Modifier.fillMaxWidth(), pad = 12) {
+private fun SkeletonPopularRow() = Tile(Modifier.fillMaxWidth().shimmer(), pad = 12) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(130.dp).aspectRatio(16 / 10f).clip(RoundedCornerShape(14.dp)).background(Panel2))
         Spacer(Modifier.width(12.dp))
@@ -326,7 +376,7 @@ private fun SkeletonPopularRow() = Tile(Modifier.fillMaxWidth(), pad = 12) {
 
 @Composable
 private fun SkeletonBrandTile() = Box(
-    Modifier.aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.85f)).padding(10.dp),
+    Modifier.aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.85f)).shimmer().padding(10.dp),
     contentAlignment = Alignment.Center,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -336,3 +386,70 @@ private fun SkeletonBrandTile() = Box(
     }
 }
 
+
+/** Round brand logo for the top strip (the 3-column grid further down keeps the "from" prices). */
+@Composable
+private fun BrandDot(b: Brand, logo: String?, onClick: () -> Unit) = Column(
+    Modifier.width(64.dp).pressable(onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.size(58.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White)
+        .border(1.dp, Line, androidx.compose.foundation.shape.CircleShape).padding(11.dp), contentAlignment = Alignment.Center) {
+        if (logo != null) AsyncImage(logo, b.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        else Text(b.name.take(2), color = Color.Black, fontWeight = FontWeight.Bold)
+    }
+    Spacer(Modifier.height(5.dp))
+    Text(b.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Ink)
+}
+
+/** Product-first card: big photo, sales-rank badge, name and price. Two sit side by side on Home. */
+@Composable
+private fun PopularCard(m: ModelSummary, img: String?, saved: Boolean, onHeart: () -> Unit, modifier: Modifier, onClick: () -> Unit) = Column(
+    modifier.clip(RoundedCornerShape(14.dp)).background(Panel).border(1.dp, Line, RoundedCornerShape(14.dp)).pressable(onClick)) {
+    Box {
+        VehicleImage(img, m.name, Modifier.fillMaxWidth().aspectRatio(16 / 11f).background(Panel2).padding(8.dp))
+        HeartIcon(saved, Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Panel.copy(alpha = 0.9f)).clickable(onClick = onHeart).padding(if (saved) 2.dp else 8.dp))
+    }
+    Column(Modifier.padding(12.dp)) {
+        Text(listOfNotNull(m.brand, m.salesRank?.let { "No. $it in India" }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Mute, maxLines = 1)
+        Text(m.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        Text(range(m.fromInr, m.toInr), style = MaterialTheme.typography.titleSmall, color = Ignition, maxLines = 1)
+        listOfNotNull(m.fuels?.takeIf { it.isNotBlank() }, m.offers.takeIf { it > 0 }?.let { "$it offer${if (it > 1) "s" else ""}" }).joinToString(" · ").takeIf { it.isNotEmpty() }
+            ?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Mute, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+private class Banner(val art: String, val title: String, val sub: String, val cta: String, val onClick: () -> Unit)
+
+/** Auto-sliding banners: text on the left, artwork on the right, dots below. Slides without artwork are skipped. */
+@Composable
+private fun HeroBanners(city: String, all: List<Banner>) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val slides = androidx.compose.runtime.remember(all.size) { all.filter { hasArt(ctx, it.art) } }
+    if (slides.isEmpty()) return
+    val pager = androidx.compose.foundation.pager.rememberPagerState { slides.size }
+    androidx.compose.runtime.LaunchedEffect(slides.size, pager.isScrollInProgress) {
+        if (slides.size > 1 && !pager.isScrollInProgress) { kotlinx.coroutines.delay(4500); pager.animateScrollToPage((pager.currentPage + 1) % slides.size) }
+    }
+    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 10.dp) { i ->
+        val b = slides[i]
+        Row(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)).background(Panel2).border(1.dp, Line, RoundedCornerShape(14.dp))
+            .pressable(b.onClick).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1.1f)) {
+                Text(b.title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                Text(b.sub, style = MaterialTheme.typography.bodySmall, color = Mute, maxLines = 2)
+                Spacer(Modifier.height(10.dp))
+                Text(b.cta + " ›", Modifier.clip(Corner).background(Ignition).padding(horizontal = 12.dp, vertical = 7.dp),
+                    color = Color.White, style = MaterialTheme.typography.labelLarge)
+            }
+            Art(b.art, Modifier.weight(1f).fillMaxSize())
+        }
+    }
+    if (slides.size > 1) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+        repeat(slides.size) { i ->
+            Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (i == pager.currentPage) 18.dp else 6.dp).clip(RoundedCornerShape(3.dp))
+                .background(if (i == pager.currentPage) Ignition else Line))
+        }
+    }
+}

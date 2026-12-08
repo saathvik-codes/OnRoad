@@ -1,7 +1,9 @@
 package com.onroad.app.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +38,8 @@ import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +74,7 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
     var err by remember { mutableStateOf<String?>(null) }
     var sel by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableStateOf(Tab.Price) }
+    var alertDone by remember { mutableStateOf<String?>(null) }
     var specs by remember { mutableStateOf<VariantSpecs?>(null) }
     var rates by remember { mutableStateOf<List<com.onroad.app.data.LoanRate>>(emptyList()) }
     val acc by vm.prefs.account.collectAsStateWithLifecycle()
@@ -94,6 +99,7 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
     }
     LaunchedEffect(retry) { if (retry > 0) { err = null; val (b2, s2) = id.split("/", limit = 2)
         runCatching { vm.api.model(b2, s2, city, vm.prefs.lat, vm.prefs.lng) }.onSuccess { m = it }.onFailure { err = "Couldn't load this car. Check your connection." } } }
+    m?.let { d -> androidx.compose.runtime.LaunchedEffect(d.id) { vm.prefs.addViewed(d.id, d.name, d.brandName, d.imageUrl) } }
     val model = m ?: return Column(Modifier.fillMaxSize()) {
         ScreenHeader("", null, onBack)
         Column(Modifier.fillMaxWidth().padding(top = 100.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -121,6 +127,8 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 Text(model.brandName, color = Mute, modifier = Modifier.weight(1f))
+                val wished by vm.prefs.wishlist.collectAsStateWithLifecycle()
+                IconButton({ vm.prefs.toggleWish(model.id) }) { HeartIcon(model.id in wished, Modifier.size(28.dp)) }
                 IconButton({
                     if (variant == null) return@IconButton
                     if (acc == null) onSignIn() else trackAsk = true
@@ -143,13 +151,22 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
             VariantCard(variant, model.variants.size) { picking = true }
             val glance = HEADLINE_SPECS.mapNotNull { (label, rx) -> findSpec(specs?.specs, rx)?.let { label to it } }.take(6)
             if (glance.isNotEmpty()) Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { KeySpecGrid(glance) }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        }
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        stickyHeader {
+            // underlined tabs that stay under the status bar while the page scrolls
+            Row(Modifier.fillMaxWidth().background(Night).statusBarsPadding().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                 Tab.entries.filter { it != Tab.Offers || model.offers.isNotEmpty() }.forEach { t ->
-                    Text(t.label, style = MaterialTheme.typography.labelLarge, color = if (t == tab) androidx.compose.ui.graphics.Color.White else Mute,
-                        modifier = Modifier.clip(Corner).background(if (t == tab) Ignition else Panel2).clickable { tab = t }
-                            .padding(horizontal = 14.dp, vertical = 8.dp))
+                    val on = t == tab
+                    Column(Modifier.clickable { tab = t }.padding(horizontal = 12.dp).padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(t.label, style = MaterialTheme.typography.labelLarge, color = if (on) Ink else Mute,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.height(3.dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(if (on) Ignition else androidx.compose.ui.graphics.Color.Transparent))
+                    }
                 }
             }
+            HorizontalDivider(color = Line)
         }
         when (tab) {
             Tab.Price -> item {
@@ -160,6 +177,22 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
                         Text(rupees(b.totalInr - b.refundableInr), style = MaterialTheme.typography.displaySmall)
                         if (b.refundableInr > 0) Text("+ ${rupees(b.refundableInr)} TCS, which you get back in your tax return", color = Mute)
                         Spacer(Modifier.height(10.dp))
+                        // where the money goes: one bar, each segment sized by its share of the total (largest line first)
+                        val parts = b.lines.filter { !it.refundable && (it.amountInr ?: 0) > 0 }
+                        val sum = parts.sumOf { it.amountInr ?: 0 }.coerceAtLeast(1)
+                        if (parts.size > 1) {
+                            Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
+                                parts.sortedByDescending { it.amountInr }.forEachIndexed { i, l ->
+                                    Box(Modifier.weight((l.amountInr ?: 1).toFloat()).fillMaxHeight()
+                                        .background(Ignition.copy(alpha = (1f - i * 0.17f).coerceAtLeast(0.2f))))
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            val top = parts.maxByOrNull { it.amountInr ?: 0 }!!
+                            Text("${top.label} is ${(100 * (top.amountInr ?: 0) / sum)}% of the total; the rest is tax, insurance and fees.",
+                                style = MaterialTheme.typography.bodySmall, color = Mute)
+                            Spacer(Modifier.height(6.dp))
+                        }
                         // set like a printed receipt: dotted rules between lines, amounts in tabular figures on the right
                         b.lines.filter { !it.refundable }.forEach { l ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -174,6 +207,7 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
                         }
                     }
                 }
+                variant?.let { v -> VerdictCard(model.priceHistory, v.id, v.priceCity ?: city, model.offers.size) { if (acc == null) onSignIn() else trackAsk = true } }
                 variant?.let { v -> PriceTrend(model.priceHistory, v.id, v.priceCity ?: city) }
                 variant?.let { v -> ResaleCard(v.id, city, model.name) }
                 WaitingCard(model.id, model.name, city, onSignIn, vm)
@@ -275,6 +309,13 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
     }
     }
     // save + price alert: any drop, or only once it's under a target the buyer picks
+    alertDone?.let { msg ->
+        androidx.compose.runtime.LaunchedEffect(msg) { kotlinx.coroutines.delay(2600); alertDone = null }
+        androidx.compose.material3.AlertDialog(onDismissRequest = { alertDone = null }, confirmButton = {},
+            title = { Text("Price alert set") },
+            text = { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                OnceLottie(com.onroad.app.R.raw.lottie_bell, Modifier.size(110.dp)); Text(msg, color = Mute) } })
+    }
     if (trackAsk) variant?.let { v ->
         val now = v.exShowroomInr
         var pick by remember { mutableStateOf<Long?>(null) }
@@ -304,8 +345,7 @@ fun ModelScreen(id: String, onBack: () -> Unit, onSignIn: () -> Unit = {}, onMod
                     scope.launch {
                         com.onroad.app.data.Track.saveCar(v.id)
                         runCatching { vm.api.save(com.onroad.app.data.SaveIn(v.id, city, pick)) }.onSuccess {
-                            android.widget.Toast.makeText(ctx, if (pick == null) "Saved. We'll alert you when the price drops."
-                                else "Saved. We'll alert you when it's under ${lakh(pick)}.", android.widget.Toast.LENGTH_SHORT).show()
+                            alertDone = if (pick == null) "We'll alert you when the price drops." else "We'll alert you when it's under ${lakh(pick)}."
                         }
                     }
                 }) { Text("Save and track", color = Ignition) }

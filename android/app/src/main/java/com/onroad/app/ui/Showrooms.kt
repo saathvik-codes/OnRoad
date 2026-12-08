@@ -71,7 +71,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) = Column(
     Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    if (hasArt(ctx, "error-offline")) Art("error-offline") else Icon(Icons.Outlined.CloudOff, null, tint = Mute, modifier = Modifier.size(40.dp))
+    LoopingLottie(com.onroad.app.R.raw.lottie_offline, Modifier.size(170.dp))
     Text(message, color = Mute, textAlign = TextAlign.Center)
     Button(onRetry, colors = ButtonDefaults.buttonColors(containerColor = Panel2), shape = Corner) { Text("Try again", color = Ink) }
 }

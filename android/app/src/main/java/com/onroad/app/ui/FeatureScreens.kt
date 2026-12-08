@@ -215,7 +215,7 @@ fun OffersScreen(onBack: () -> Unit, vm: BrowseVM = hiltViewModel()) {
                 all.isEmpty() -> item { Art("empty-offers", Modifier.padding(top = 20.dp).size(170.dp)); Text("No manufacturer offers listed for $city right now.", color = Mute, modifier = Modifier.padding(20.dp)) }
                 l.isEmpty() -> item {
                     Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Art("empty-search")
+                        LoopingLottie(com.onroad.app.R.raw.lottie_no_results, androidx.compose.ui.Modifier.size(220.dp))
                         Text("No offer matches all of these.", color = Mute)
                         TextButton({ f = OfferFilters() }) { Text("Clear filters", color = Ignition) }
                     }
@@ -392,7 +392,7 @@ fun QuoteSheet(variantId: String, variantName: String, city: String, onClose: ()
             Art(if (drive) "hero-test-drive" else "hero-quote", Modifier.fillMaxWidth().height(130.dp))
             Text(if (drive) "Quotes + test drive" else "Get dealer quotes", style = MaterialTheme.typography.headlineSmall)
             Text("$variantName · $city. Showrooms of this brand near you send their best on-road price with offers and waiting time.", color = Mute)
-            if (done != null) { Art("success-quote-sent", Modifier.fillMaxWidth().height(170.dp)); Text(done!!, color = Good, fontWeight = FontWeight.SemiBold); Button(onClose, Modifier.fillMaxWidth(), shape = Corner) { Text("Done") }; return@Column }
+            if (done != null) { OnceLottie(com.onroad.app.R.raw.lottie_success, Modifier.fillMaxWidth().height(140.dp)); Text(done!!, color = Good, fontWeight = FontWeight.SemiBold); Button(onClose, Modifier.fillMaxWidth(), shape = Corner) { Text("Done") }; return@Column }
             androidx.compose.material3.OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("Your PIN code (optional)") })
             Text("Buying in", fontWeight = FontWeight.SemiBold)

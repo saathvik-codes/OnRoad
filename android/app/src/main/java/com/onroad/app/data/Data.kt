@@ -220,6 +220,21 @@ class Prefs @Inject constructor(@ApplicationContext ctx: Context) {
         get() = (sp.getString("recent_searches", "") ?: "").lines().mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] } }
         set(v) { sp.edit().putString("recent_searches", v.take(8).joinToString("\n") { "${it.first}\t${it.second}" }).apply() }
     fun addRecentSearch(id: String, label: String) { recentSearches = listOf(id to label) + recentSearches.filter { it.first != id } }
+    /** Hearted models (ids), observable so every card's heart updates at once. Device only. */
+    private val _wish = MutableStateFlow((sp.getString("wishlist", "") ?: "").split('\n').filter { it.isNotBlank() }.toSet())
+    val wishlist = _wish.asStateFlow()
+    fun toggleWish(id: String) {
+        val n = if (id in _wish.value) _wish.value - id else _wish.value + id
+        _wish.value = n; sp.edit().putString("wishlist", n.joinToString("\n")).apply()
+    }
+    /** Models opened on the model page, newest first, id, name, brand and image separated by tabs, one per line (max 10). */
+    private val _seen = MutableStateFlow(readSeen())
+    val recentlyViewed = _seen.asStateFlow()
+    private fun readSeen() = (sp.getString("recent_models", "") ?: "").lines().mapNotNull { l -> l.split('\t').takeIf { it.size == 4 } }
+    fun addViewed(id: String, name: String, brand: String, img: String?) {
+        val n = (listOf(listOf(id, name, brand, img ?: "")) + _seen.value.filter { it[0] != id }).take(10)
+        _seen.value = n; sp.edit().putString("recent_models", n.joinToString("\n") { it.joinToString("\t") }).apply()
+    }
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) { sp.edit().putBoolean("onboarded", v).apply() }

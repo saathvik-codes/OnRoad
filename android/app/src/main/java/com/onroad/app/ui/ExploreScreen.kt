@@ -111,7 +111,7 @@ private fun matches(m: ModelSummary, f: Filters, budgets: List<Budget>, skip: St
 /** Browse every listed model: sort + filters pinned above the tab bar, filters in a two-pane sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExploreScreen(onModel: (String) -> Unit, onSearch: () -> Unit, initType: String = "car", initBudget: String? = null,
+fun ExploreScreen(onModel: (String) -> Unit, onSearch: () -> Unit, onCompareThese: (String, String) -> Unit = { _, _ -> }, initType: String = "car", initBudget: String? = null,
                   brand: Pair<String, String>? = null, onBack: (() -> Unit)? = null, vm: BrowseVM = hiltViewModel()) {
     val city by vm.prefs.city.collectAsStateWithLifecycle()
     var type by rememberKept("explore.type") { initType }
@@ -125,6 +125,8 @@ fun ExploreScreen(onModel: (String) -> Unit, onSearch: () -> Unit, initType: Str
     var failed by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf<String?>(null) }      // "sort" | "filters"
+    val wish by vm.prefs.wishlist.collectAsStateWithLifecycle()
+    var pair by remember { mutableStateOf<List<ModelSummary>>(emptyList()) }   // up to two cars picked for the compare tray
     val bike = type == "bike"
     val budgets = if (bike) BIKE_BUDGETS else bands.map { Budget(it.id, it.label, it.hint, it.min, it.max) }
 
@@ -217,18 +219,33 @@ fun ExploreScreen(onModel: (String) -> Unit, onSearch: () -> Unit, initType: Str
             }
             when {
                 failed -> item { ErrorState("Couldn't reach OnRoad. Check your connection.") { tick++ } }
-                shown == null -> item { Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Ignition) } }
+                shown == null -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoopingLottie(com.onroad.app.R.raw.lottie_loading_car, Modifier.size(150.dp)) } }
                 shown.isEmpty() -> item {
                     Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Art("empty-search")
+                        LoopingLottie(com.onroad.app.R.raw.lottie_no_results, androidx.compose.ui.Modifier.size(220.dp))
                         Text("Nothing matches all of these in $city.", color = Mute)
                         TextButton({ f = Filters() }) { Text("Clear filters", color = Ignition) }
                     }
                 }
                 else -> items(shown, key = { it.id }) { m ->
-                    ModelCard(m, vm.prefs.img(m.imageUrl, 480)) { onModel(m.id) }
+                    ModelCard(m, vm.prefs.img(m.imageUrl, 480), saved = m.id in wish, onHeart = { vm.prefs.toggleWish(m.id) },
+                        comparing = pair.any { it.id == m.id },
+                        onCompare = { pair = if (pair.any { it.id == m.id }) pair.filter { it.id != m.id } else (pair + m).takeLast(2) }) { onModel(m.id) }
                     if (m === shown.getOrNull(5)) AdNative()     // one ad, after the sixth result
                 }
+            }
+        }
+        // compare tray: appears once a car is ticked, sits above the sort / filter bar
+        androidx.compose.animation.AnimatedVisibility(pair.isNotEmpty(), Modifier.align(Alignment.BottomCenter).padding(bottom = 74.dp),
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+            Row(Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(Corner).background(Ink).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (pair.size == 1) "${pair[0].name} + pick one more" else "${pair[0].name} vs ${pair[1].name}", Modifier.weight(1f),
+                    color = Night, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                TextButton({ pair = emptyList() }) { Text("Clear", color = Night.copy(alpha = 0.7f)) }
+                Button({ onCompareThese(pair[0].id, pair[1].id); pair = emptyList() }, enabled = pair.size == 2, shape = Corner,
+                    colors = ButtonDefaults.buttonColors(containerColor = Ignition)) { Text("Compare", fontWeight = FontWeight.SemiBold) }
             }
         }
         // pinned action bar, just above the bottom navigation

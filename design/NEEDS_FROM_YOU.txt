@@ -1,0 +1,53 @@
+ONROAD - WHAT I NEED FROM YOU
+=============================
+Drop each file in the folder shown, with the exact file name. Tell me when they are in and I will wire them up.
+Everything marked OPTIONAL has a plain fallback in the app, so nothing is blocked while you collect these.
+
+
+A. LOTTIE ANIMATIONS (.json) - OPTIONAL, folder: onroad/design/illustrations/lottie/
+-----------------------------------------------------------------------------------
+File name                  What it should show                         Used on
+lottie-empty-saved.json    a heart / empty box, gentle loop            Saved page when nothing is saved
+lottie-no-results.json     a car or magnifier searching, loop          Explore when filters match nothing
+lottie-offline.json        a disconnected plug / cloud, loop           No-internet error screen
+lottie-success.json        a tick drawing itself, plays once           "Quote sent" and "Alert set" confirmations
+lottie-bell.json           a bell ringing, plays once                 Price-alert confirmation
+lottie-loading-car.json    a small car driving, loop                   First-load screen instead of the spinner
+
+Where to get them (all free to start):
+1. LottieFiles       https://lottiefiles.com  -> search the words above, filter "Free", Download -> "Lottie JSON".
+2. IconScout         https://iconscout.com/lottie-animations -> free section, choose "Lottie JSON".
+3. Lordicon          https://lordicon.com -> free icons (bell, heart, check), export as Lottie JSON.
+4. Rive (alternative) https://rive.app/community -> only if you prefer .riv; tell me and I will use Rive instead.
+Check the licence on each page: use only "free for commercial use" files, and keep the author credit if the page asks.
+Prefer files under 100 KB, in orange / grey so they match the app (orange #F2441F). A LottieFiles file can be
+recoloured on the site before download. Do not use ones with text or logos inside.
+
+
+B. HOME BANNERS (PNG, transparent, 1536x1024) - needed for the Home carousel, folder: onroad/design/illustrations/
+------------------------------------------------------------------------------------------------------------------
+banner-festive.png, banner-emi.png, banner-ev.png, banner-bikes.png
+(prompts are in design/illustrations/ILLUSTRATIONS.txt, section "UI REFRESH ADDITIONS")
+Without these the carousel stays off.
+
+
+C. EMPTY-STATE AND MODEL-PAGE ART (PNG, transparent) - OPTIONAL, same folder
+----------------------------------------------------------------------------
+empty-wishlist.png, empty-recently-viewed.png, empty-filter-results.png, empty-pros-cons.png
+verdict-buy.png, verdict-wait.png, price-drop.png
+widget-price-alert.png (square), app-update.png (square)
+Until they arrive the app uses empty-garage.png / empty-search.png.
+
+
+D. DECISIONS (made, built on the price tab of every model page)
+--------------------------------------------------------------
+1. Buy / wait: one card, only from stored data, worded to help rather than scare:
+   - Latest price change is a drop            -> "Price just dropped" (price-drop art)
+   - Live offers on the model                 -> "Good time to buy"   (verdict-buy art)
+   - Latest change is a rise, no offers       -> "Price went up recently", with "Track this price" (verdict-wait art)
+   - Otherwise                                -> "Price is steady"
+   A facelift / new-model rumour is NOT used: we have no verified source for it, so it is not shown.
+2. Ratings on cards: left out until real owner reviews exist. No invented stars.
+3. Test on your phone and send screenshots of anything that looks off.
+
+STILL OPEN: Pros/cons section (needs real data; empty-pros-cons.png is ready) and the widget art.

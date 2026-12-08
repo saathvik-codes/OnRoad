@@ -1,5 +1,9 @@
 package com.onroad.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,5 +111,32 @@ fun SimilarRow(model: ModelDetail, city: String, vm: BrowseVM, onOpen: (String) 
                 }
             }
         }
+    }
+}
+
+/** Plain-language read of today's price, built only from the stored price history and live offers (nothing guessed). */
+@Composable
+fun VerdictCard(history: List<PricePoint>, variantId: String, city: String, offers: Int, onTrack: () -> Unit) {
+    val pts = history.filter { it.variantId == variantId && it.city.equals(city, true) }.sortedBy { it.fetchedAt }
+        .fold(mutableListOf<PricePoint>()) { acc, p -> if (acc.lastOrNull()?.exShowroomInr != p.exShowroomInr) acc.add(p); acc }
+    val step = if (pts.size >= 2) pts.last().exShowroomInr - pts[pts.size - 2].exShowroomInr else 0L
+    // art, headline, reason: friendly and specific; a price rise is a prompt to track, never an alarm
+    val (art, title, why) = when {
+        step < 0 -> Triple("price-drop", "Price just dropped", "Ex-showroom is ${rupees(-step)} lower than the previous price in $city.")
+        offers > 0 -> Triple("verdict-buy", "Good time to buy", "$offers live offer${if (offers > 1) "s" else ""} on this model right now.")
+        step > 0 -> Triple("verdict-wait", "Price went up recently", "Up ${rupees(step)} at the last change. Track it and we'll tell you if it comes back down.")
+        else -> Triple("verdict-buy", "Price is steady", "No change in $city since we started tracking, and nothing suggests it is about to rise.")
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Panel)
+        .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1.4f).padding(vertical = 14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = if (step > 0 && offers == 0) Amber else if (step < 0 || offers > 0) Good else Ink)
+            Spacer(Modifier.height(4.dp))
+            Text(why, style = MaterialTheme.typography.bodySmall, color = Mute)
+            Spacer(Modifier.height(10.dp))
+            Text("Track this price ›", color = Ignition, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(Corner).clickable(onClick = onTrack).padding(vertical = 4.dp))
+        }
+        Art(art, Modifier.weight(1f).height(120.dp))
     }
 }

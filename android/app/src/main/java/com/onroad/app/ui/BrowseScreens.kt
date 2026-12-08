@@ -1,5 +1,9 @@
 package com.onroad.app.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -72,21 +76,30 @@ fun BrandScreen(slug: String, name: String, onModel: (String) -> Unit, onBack: (
     ExploreScreen(onModel = onModel, onSearch = {}, brand = slug to name, onBack = onBack, vm = vm)
 
 @Composable
-fun ModelCard(m: ModelSummary, img: String?, onClick: () -> Unit) = Tile(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick), pad = 14) {
+fun ModelCard(m: ModelSummary, img: String?, saved: Boolean? = null, onHeart: () -> Unit = {}, comparing: Boolean? = null, onCompare: () -> Unit = {},
+              onClick: () -> Unit) = Tile(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).pressable(onClick), pad = 14) {
     Column {
-        VehicleImage(img, m.name, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
+        Box {
+            VehicleImage(img, m.name, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
+            if (saved != null) HeartIcon(saved, Modifier.align(Alignment.TopEnd).size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Panel.copy(alpha = 0.9f)).clickable(onClick = onHeart).padding(if (saved) 2.dp else 9.dp))
+            if (comparing != null) Text(if (comparing) "✓ Comparing" else "+ Compare", style = MaterialTheme.typography.labelMedium,
+                color = if (comparing) Color.White else Ink,
+                modifier = Modifier.align(Alignment.BottomStart).clip(Corner).background(if (comparing) Ignition else Panel.copy(alpha = 0.92f))
+                    .clickable(onClick = onCompare).padding(horizontal = 10.dp, vertical = 6.dp))
+        }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(m.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            m.salesRank?.takeIf { it <= 25 }?.let { Chip("#$it in India", Ignition) }
+            m.salesRank?.takeIf { it <= 25 }?.let { Text("No. $it in India", style = MaterialTheme.typography.labelMedium, color = Ignition) }
         }
         Text(range(m.fromInr, m.toInr), style = MaterialTheme.typography.titleMedium, color = Ink)
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (m.variants > 0) Chip("${m.variants} variants")
-            m.fuels?.split(",")?.filter { it.isNotBlank() }?.forEach { Chip(it) }
-            if (m.offers > 0) Chip("${m.offers} offer${if (m.offers > 1) "s" else ""}", Good)
-        }
+        // one quiet line instead of a row of tinted pills
+        val meta = listOfNotNull(m.variants.takeIf { it > 0 }?.let { "$it variants" }, m.fuels?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }?.joinToString(", ")?.takeIf { it.isNotBlank() })
+        if (meta.isNotEmpty() || m.offers > 0) Text(buildString { append(meta.joinToString(" · ")) },
+            style = MaterialTheme.typography.bodySmall, color = Mute, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (m.offers > 0) Text("${m.offers} offer${if (m.offers > 1) "s" else ""} running", style = MaterialTheme.typography.labelMedium, color = Good)
     }
 }
 

@@ -424,7 +424,19 @@ def _gallery(m: dict, variants: list[dict]) -> list[dict]:
     try:
         alt_id1 = m["id"].replace('-', '_')
         alt_id2 = m["id"].replace('_', '-')
-        for r in q("SELECT key, image_url FROM feature_images WHERE model_id = ? OR model_id = ? OR model_id = ? LIMIT 8", (m["id"], alt_id1, alt_id2)):
+        rows = q("SELECT key, image_url FROM feature_images WHERE model_id = ? OR model_id = ? OR model_id = ?", (m["id"], alt_id1, alt_id2))
+        have = {r["key"] for r in rows}
+        # no maker feature photo for a key: use a gallery shot whose caption names that feature ("Sunroof", "Instrument cluster")
+        from . import feature_images as _fi
+        for g in q("SELECT url, label FROM model_gallery WHERE model_id = ?", (m["id"],)):
+            k = _fi.classify(g["label"] or "")
+            if k and k not in have:
+                have.add(k); rows.append({"key": k, "image_url": g["url"]})
+        # what buyers care about first, then the rest; at most 12 so the carousel stays quick to swipe
+        order = ["panoramic_sunroof", "sunroof", "adas", "camera_360", "digital_cluster", "touchscreen", "ventilated_seats", "premium_audio",
+                 "wireless_charger", "ambient_lighting", "hud", "powered_driver_seat", "airbags_6", "led_headlamps", "alloy_wheels"]
+        rank = {k: i for i, k in enumerate(order)}
+        for r in sorted(rows, key=lambda r: rank.get(r["key"], 99))[:12]:
             add(r["image_url"], r["key"].replace("_", " ").title(), "feature")
     except Exception:
         pass
