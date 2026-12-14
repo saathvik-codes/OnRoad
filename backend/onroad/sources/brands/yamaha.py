@@ -53,7 +53,7 @@ class YamahaAdapter(BrandAdapter):
 
     def models(self) -> list[dict]:
         page = self.s.text("/yamaha-bikes.html")
-        slugs = sorted(set(re.findall(r'href="(?:https://www\.yamaha-motor-india\.com)?/?(yamaha-[a-z0-9\-]+)\.html"', page)) - SKIP)
+        slugs = sorted(s for s in set(re.findall(r'href="(?:https://www\.yamaha-motor-india\.com)?/?(yamaha-[a-z0-9\-]+)\.html"', page)) - SKIP if not s.endswith("terms"))   # campaign T&C pages aren't bikes
         out, seen_img = [], set()
         for sl in slugs:
             try:

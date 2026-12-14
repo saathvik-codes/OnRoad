@@ -454,7 +454,7 @@ export default function SupportPage() {
           <Link href="/buying-guide" className="rounded-full border border-line bg-panel px-4 py-2 font-medium text-ink hover:border-accent">
             Buying Guide
           </Link>
-          <Link href="/calculator" className="rounded-full border border-line bg-panel px-4 py-2 font-medium text-ink hover:border-accent">
+          <Link href="/calculator?emi=1" className="rounded-full border border-line bg-panel px-4 py-2 font-medium text-ink hover:border-accent">
             EMI Calculator
           </Link>
           <Link href="/privacy" className="rounded-full border border-line bg-panel px-4 py-2 font-medium text-ink hover:border-accent">

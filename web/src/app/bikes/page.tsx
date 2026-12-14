@@ -22,6 +22,7 @@ import { BodyRow, BrandGrid } from "@/components/browse";
 import { BIKE_BODY_TYPES, BodyIcon } from "@/components/body-icons";
 import { CarImage } from "@/components/car-image";
 import { useCity, withCity } from "@/components/city";
+import { useSearched } from "@/lib/search";
 import { Button, cn, Empty, Select, Skeleton } from "@/components/ui";
 import { AdBanner } from "@/components/ad-banner";
 import { RecommendationsModal } from "@/components/recommendations-modal";
@@ -382,10 +383,7 @@ function FilteredBikes({ onOpenAdvisor }: { onOpenAdvisor: () => void }) {
   const { city } = useCity();
   const { data } = useSWR<Model[]>(withCity(`/explore?${apiQ}`, city), fetcher);
 
-  const items = useMemo(
-    () => (data ?? []).filter((m) => !q || `${m.brand} ${m.name}`.toLowerCase().includes(q.toLowerCase())),
-    [data, q]
-  );
+  const { items, ready } = useSearched(data, q);
 
   const title = q
     ? `Results for “${q}”`
@@ -409,7 +407,7 @@ function FilteredBikes({ onOpenAdvisor }: { onOpenAdvisor: () => void }) {
             {title}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-mute">
-            {data ? `${items.length} models match your filters in ${city}` : "Filtering..."}
+            {ready ? `${items.length} models match your filters in ${city}` : "Filtering..."}
           </p>
         </div>
         {brand && (
@@ -474,7 +472,7 @@ function FilteredBikes({ onOpenAdvisor }: { onOpenAdvisor: () => void }) {
         )}
       </div>
 
-      {data && items.length === 0 && (
+      {ready && items.length === 0 && (
         <div className="mt-8">
           <Empty title="No two-wheelers match these filters">
             Try adjusting your budget, fuel type, or <button onClick={() => { set("band", ""); set("body", ""); set("fuel", ""); set("brand", ""); }} className="text-accent underline">reset filters</button>.

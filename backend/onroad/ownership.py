@@ -198,7 +198,8 @@ def updates(vehicle_type: str | None = None, model_id: str | None = None, limit:
     # offers that started recently
     ocond = cond.replace("m.id", "m2.id").replace("m.vehicle_type", "m2.vehicle_type") if cond else ""
     for o in _q(f"""SELECT o.title, o.amount_inr, o.valid_from, o.valid_until, o.source_url, b.name AS brand, o.model_name,
-                           (SELECT m2.id FROM models m2 WHERE m2.brand_slug = o.brand_slug AND lower(m2.name) = lower(o.model_name)) AS model_id
+                           (SELECT m2.id FROM models m2 WHERE m2.brand_slug = o.brand_slug AND lower(m2.name) = lower(o.model_name)) AS model_id,
+                           (SELECT m2.image_url FROM models m2 WHERE m2.brand_slug = o.brand_slug AND lower(m2.name) = lower(o.model_name)) AS image_url
                     FROM offers o JOIN brands b ON b.slug = o.brand_slug
                     WHERE o.active = 1 AND o.valid_from >= ? AND (o.valid_until IS NULL OR o.valid_until >= date('now'))""", (since,)):
         if model_id and o["model_id"] != model_id:
@@ -206,6 +207,7 @@ def updates(vehicle_type: str | None = None, model_id: str | None = None, limit:
         out.append({"kind": "offer", "date": o["valid_from"][:10], "model_id": o["model_id"],
                     "title": f"{o['brand']} {o['model_name'] or ''}: {o['title']}".replace("  ", " "),
                     "detail": (f"Benefits up to ₹{o['amount_inr']:,}" if o["amount_inr"] else "Manufacturer offer")
-                              + (f", until {o['valid_until']}" if o["valid_until"] else ""), "source_url": o["source_url"]})
+                              + (f", until {o['valid_until']}" if o["valid_until"] else ""), "source_url": o["source_url"], "image_url": o["image_url"],
+                    "brand": o["brand"], "model": o["model_name"]})
     out.sort(key=lambda x: x["date"], reverse=True)
     return out[:limit]

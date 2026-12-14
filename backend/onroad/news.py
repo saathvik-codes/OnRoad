@@ -55,7 +55,17 @@ def _text(s: str | None, n: int = 260) -> str:
     return s if len(s) <= n else s[: s.rfind(" ", 0, n)].rstrip(",;:") + "…"
 
 
+def _big(u: str | None) -> str | None:
+    """ET Auto feeds give a 100x100 thumbnail (/thumb/img-size-N/ID.cms); the same id under /photo/ is the full 1200 px picture."""
+    m = re.match(r"(https://etimg\.etb2bimg\.com)/thumb/img-size-\d+/(\d+\.cms)", u or "")
+    return f"{m.group(1)}/photo/{m.group(2)}" if m else u
+
+
 def _image(item: ET.Element) -> str | None:
+    return _big(_image_raw(item))
+
+
+def _image_raw(item: ET.Element) -> str | None:
     for path in ("media:content", "media:thumbnail"):
         for e in item.findall(path, NS):
             u = e.get("url")

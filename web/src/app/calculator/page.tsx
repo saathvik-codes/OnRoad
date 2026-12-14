@@ -6,6 +6,7 @@ import { AlertTriangle, BadgeCheck } from "lucide-react";
 import { fetcher, type Breakdown, type Variant } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { BreakdownView } from "@/components/breakdown";
+import { EmiCalculator } from "@/components/emi-calculator";
 import { CarPicker } from "@/components/car-picker";
 import { useCity, type City } from "@/components/city";
 import { Card, Input, Label, SectionTitle, Select, Skeleton } from "@/components/ui";
@@ -13,11 +14,14 @@ import { Card, Input, Label, SectionTitle, Select, Skeleton } from "@/components
 type State = { code: string; name: string; coverage: string | null };
 
 export default function CalculatorPage() {
+  const [tool, setTool] = useState<"price" | "emi">("price");
   useEffect(() => {          // "Check a quote" on the home page links here with ?quote=1: jump to the quote box
     if (new URLSearchParams(window.location.search).get("quote") === "1") {
       const el = document.getElementById("dealer-quote");
       el?.scrollIntoView({ block: "center" }); el?.focus();
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known in the browser
+    if (new URLSearchParams(window.location.search).get("emi") === "1") setTool("emi");
   }, []);
   const [mode, setMode] = useState<"car" | "price">("car");
   const [variant, setVariant] = useState<(Variant & { model: string; brand: string }) | null>(null);
@@ -45,9 +49,16 @@ export default function CalculatorPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-5 pt-28 pb-24">
-      <SectionTitle eyebrow="On-road calculator" title="What you should really pay"
-        sub="Road tax, registration, insurance, TCS and fees from each state's own rules, line by line with sources. Paste a dealer's quote to see if it's padded." />
-      <div className="mt-10 grid gap-8 lg:grid-cols-[420px_1fr]">
+      <SectionTitle eyebrow="Calculator" title={tool === "price" ? "What you should really pay" : "What it costs each month"}
+        sub={tool === "price" ? "Road tax, registration, insurance, TCS and fees from each state's own rules, line by line with sources. Paste a dealer's quote to see if it's padded."
+          : "Your EMI at banks' published rates, or the price your monthly budget can reach."} />
+      <div className="inline-flex rounded-full border border-line p-1 text-sm">
+        {([["price", "On-road price"], ["emi", "EMI and budget"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setTool(k)} aria-pressed={tool === k} className={`rounded-full px-5 py-2 font-medium ${tool === k ? "bg-ink text-bg" : "text-mute"}`}>{l}</button>
+        ))}
+      </div>
+      {tool === "emi" && <div className="mt-6"><EmiCalculator /></div>}
+      <div className={`mt-6 gap-8 lg:grid-cols-[420px_1fr] ${tool === "price" ? "grid" : "hidden"}`}>
         <Card className="h-fit space-y-5 p-6">
           <div className="flex rounded-full border border-line p-1 text-sm">
             {(["car", "price"] as const).map((m) => (

@@ -1314,19 +1314,32 @@ SUCCESSORS = {"xuv700": ("mahindra/xuv-7xo", "XUV700"), "xuv300": ("mahindra/xuv
               "xuv400ev": ("mahindra/xuv400", "XUV400 EV")}
 
 
+_SEARCH_ROWS: dict[str, tuple[float, list[dict]]] = {}
+
+
+def _search_rows(city: str) -> list[dict]:
+    import time as _time
+    hit = _SEARCH_ROWS.get(city)
+    if hit and hit[0] > _time.time():
+        return hit[1]
+    # plain arguments: called directly, not through FastAPI
+    got = explore(city=city)
+    rows = got if isinstance(got, list) else got["models"]
+    if len(_SEARCH_ROWS) >= 4:                             # a few cities at most; the server has 512 MB
+        _SEARCH_ROWS.clear()
+    _SEARCH_ROWS[city] = (_time.time() + 600, rows)
+    return rows
+
+
 @app.get("/api/search")
 def search(text: str = Query(default="", alias="q"), city: str = "Hyderabad"):
-    raw = (text or "").strip().lower()
-    flat = re.sub(r"[^a-z0-9]", "", raw)                    # "xuv 700", "XUV-700", "xuv700" are one search
+    flat = re.sub(r"[^a-z0-9]", "", (text or "").lower())
     if len(flat) < 2:
         return []
-    rows = q("""SELECT m.id, m.name, m.brand_slug, b.name AS brand, m.body_type, m.image_url,
-                       (SELECT MIN(p.ex_showroom_inr) FROM variants v JOIN prices p ON p.variant_id = v.id WHERE v.model_id = m.id AND v.active = 1) AS from_inr
-                FROM models m JOIN brands b ON b.slug = m.brand_slug
-                WHERE m.active = 1 AND (lower(m.name) LIKE ? OR lower(b.name) LIKE ? OR lower(b.name || ' ' || m.name) LIKE ?
-                      OR replace(replace(replace(lower(b.name || m.name), ' ', ''), '-', ''), '.', '') LIKE ?
-                      OR replace(replace(replace(lower(m.name), ' ', ''), '-', ''), '.', '') LIKE ?)
-                ORDER BY from_inr LIMIT 20""", (f"%{raw}%", f"%{raw}%", f"%{raw}%", f"%{flat}%", f"%{flat}%"))
+    from . import search_match
+    keep = ("id", "name", "brand_slug", "brand", "body_type", "image_url", "from_inr")
+    # explore() already has names, fuels, prices and sales ranks; kept in memory so typing doesn't re-read the database
+    rows = [{k: r[k] for k in keep} for r in search_match.search(text[:80], _search_rows(city))]
     for old, (mid, label) in SUCCESSORS.items():
         if flat and (old.startswith(flat) or flat.startswith(old)) and len(flat) >= 4 and not any(r["id"] == mid for r in rows):
             hit = q("""SELECT m.id, m.name, m.brand_slug, b.name AS brand, m.body_type, m.image_url,

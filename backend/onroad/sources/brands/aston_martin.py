@@ -52,7 +52,7 @@ class AstonMartinAdapter(BrandAdapter):
             if not (nxt and nxt[0] == href and nxt[1].lower() == "explore"):
                 continue                                # special series / hypercars without an Explore card
             seen.add(href)
-            chunk = page[max(0, pos - 3000):pos]
+            chunk = page[pos:nxt[2]]                    # a card is: name link, its photos, then Explore
             imgs = re.findall(r'(?:src|data-src)="(https://www\.astonmartin\.com/-/media/[^"]+)"', chunk)
             out.append({"name": text, "url": BASE + href, "body_type": _body(text),
                         "image_url": imgs[-1].replace("&amp;", "&") if imgs else None})

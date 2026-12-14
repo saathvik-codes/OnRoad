@@ -16,7 +16,7 @@ export function CarPicker({ onPick }: { onPick: (v: Variant & { model: string; b
   const { city } = useCity();
   const [text, setText] = useState("");
   const [model, setModel] = useState<Hit | null>(null);
-  const { data: hits } = useSWR<Hit[]>(text.trim().length >= 2 && !model ? `/search?q=${encodeURIComponent(text)}` : null, fetcher);
+  const { data: hits } = useSWR<Hit[]>(text.trim().length >= 2 && !model ? `/search?q=${encodeURIComponent(text.trim())}` : null, fetcher);
   const [, slug] = model ? model.id.split("/") : [];
   const { data: detail } = useSWR<ModelDetail>(model ? `/models/${model.brand_slug}/${slug}?city=${encodeURIComponent(city)}` : null, fetcher);
 
@@ -24,8 +24,9 @@ export function CarPicker({ onPick }: { onPick: (v: Variant & { model: string; b
     <div className="space-y-3">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-mute" />
-        <Input value={model ? `${model.brand} ${model.name}` : text} placeholder="Search a car, e.g. Creta, Nexon, Seltos"
+        <Input value={model ? `${model.brand} ${model.name}` : text} placeholder="Search Creta, Splendor, Activa…"
           onChange={(e) => { setModel(null); setText(e.target.value); }} className="pl-10" />
+        {hits && hits.length === 0 && !model && <p className="mt-2 text-sm text-mute">Nothing found for “{text.trim()}”. Try a brand or model name.</p>}
         {hits && hits.length > 0 && !model && (
           <div data-lenis-prevent className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-line bg-panel shadow-2xl">
             {hits.map((h) => (
