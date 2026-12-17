@@ -92,3 +92,4 @@ GoogleService-Info.plist
 
 # AdMob IDs
 android/ads.properties
+android/app/google-services.json
